@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tennis Stats &amp; Coaching Tracker</title>
+<style>
+  :root {
+    --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; --border: #cbd5e1;
+    --primary: #15803d; --primary-dark: #166534; --primary-light: #dcfce7;
+    --accent: #0284c7; --warn: #d97706; --warn-light: #fef3c7;
+    --danger: #dc2626; --danger-light: #fee2e2; --radius: 12px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.4; padding-bottom: 48px;
+  }
+  .container { max-width: 680px; margin: 0 auto; padding: 0 12px; }
+
+  .sticky-scoreboard {
+    position: sticky; top: 0; z-index: 100; background: #0f172a; color: #fff;
+    padding: 10px 12px 12px; box-shadow: 0 4px 12px rgba(15,23,42,.25); border-bottom: 2px solid #22c55e;
+  }
+  .sb-inner { max-width: 680px; margin: 0 auto; }
+  .sb-top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
+  .sb-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .badge { padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+  .badge-format { background: #334155; color: #e2e8f0; }
+  .badge-noad { background: #0284c7; color: #fff; }
+  .badge-tb { background: #dc2626; color: #fff; animation: pulse 1.5s infinite; }
+  .badge-ce { background: #f59e0b; color: #0f172a; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.75} }
+
+  .btn-undo { background: #334155; color: #fff; border: 1px solid #475569; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .btn-undo:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-undo:active:not(:disabled) { transform: scale(.96); }
+
+  .sb-grid { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 8px; background: #1e293b; border-radius: 10px; padding: 8px 10px; }
+  .sb-header { font-size: 10px; color: #94a3b8; text-align: center; font-weight: 700; }
+  .sb-team { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .serve-dot { width: 10px; height: 10px; border-radius: 50%; background: #475569; flex-shrink: 0; }
+  .serve-dot.active { background: #facc15; box-shadow: 0 0 8px #facc15; }
+  .sb-num { min-width: 34px; text-align: center; font-weight: 800; font-size: 18px; }
+  .sb-point { min-width: 52px; text-align: center; font-weight: 900; font-size: 20px; background: #0f172a; color: #4ade80; border-radius: 6px; padding: 2px 6px; }
+  .sb-point.opp { color: #38bdf8; }
+  .sb-subinfo { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 6px; font-size: 11px; color: #cbd5e1; }
+  .set-history-text { color: #94a3b8; font-weight: 600; }
+  .match-banner {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #facc15; color: #0f172a;
+    font-weight: 900; font-size: 14px; text-align: center;
+  }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 14px; margin-top: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); border: 1px solid #e2e8f0; }
+  .card-title { font-size: 15px; font-weight: 800; margin: 0 0 10px; padding-bottom: 6px; border-bottom: 2px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card-title.no-margin { margin-bottom: 0; }
+  .card-sub { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .btn-small {
+    padding: 4px 10px; border-radius: 8px; border: 1.5px solid var(--border); background: #f8fafc;
+    color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn-small:active { transform: scale(.96); }
+
+  .field-block { margin-bottom: 8px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  label.field-label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 3px; }
+  input[type="text"], input[type="date"], select, textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 14px; font-family: inherit; background: #fff; color: var(--text);
+  }
+  select:disabled { background: #f1f5f9; color: var(--muted); }
+  textarea { resize: vertical; min-height: 76px; }
+
+  .seg-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .seg-btn { padding: 8px; border: 1.5px solid var(--border); border-radius: 8px; background: #f8fafc; font-weight: 700; font-size: 13px; cursor: pointer; color: var(--muted); }
+  .seg-btn.active { background: var(--primary-light); border-color: var(--primary); color: var(--primary-dark); }
+  .seg-btn:disabled { opacity: .55; cursor: not-allowed; }
+  .lock-note { font-size: 11px; font-weight: 700; color: var(--warn); background: var(--warn-light); border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
+  .doubles-box { background: #f8fafc; border: 1px dashed var(--border); border-radius: 8px; padding: 10px; margin-top: 8px; }
+  .hidden { display: none !important; }
+
+  .serve-status-bar { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 700; }
+  .serve-action-wrap { display: flex; gap: 8px; }
+  .btn-serve-fault { flex: 1; padding: 14px 12px; border-radius: 10px; border: 2px solid var(--warn); background: var(--warn-light); color: #92400e; font-size: 15px; font-weight: 800; cursor: pointer; text-align: center; }
+  .btn-serve-df { flex: 1; padding: 14px 12px; border-radius: 10px; border: 2px solid var(--danger); background: var(--danger); color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; text-align: center; }
+  .btn-serve-cancel { padding: 0 14px; border-radius: 10px; border: 1.5px solid var(--border); background: #fff; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+  .btn-serve-fault:disabled, .btn-serve-df:disabled, .btn-serve-cancel:disabled, .stat-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .serve-stats-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; font-size: 12px; }
+  .mini-box { background: #f8fafc; border-radius: 8px; padding: 8px; border: 1px solid #e2e8f0; }
+  .mini-box strong { display: block; font-size: 12px; margin-bottom: 4px; }
+  .mini-line { margin-top: 2px; color: #334155; }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px 8px; border-radius: 10px; border: 1.5px solid; cursor: pointer; min-height: 68px; transition: transform .06s; }
+  .stat-btn:active:not(:disabled) { transform: scale(.97); }
+  .stat-btn.win { background: var(--primary-light); border-color: #86efac; color: var(--primary-dark); }
+  .stat-btn.lose { background: var(--danger-light); border-color: #fca5a5; color: #991b1b; }
+  .stat-label { font-size: 13px; font-weight: 800; text-align: center; }
+  .stat-count { font-size: 14px; font-weight: 900; margin-top: 4px; }
+
+  .action-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .btn-main { padding: 13px; border-radius: 10px; border: none; font-size: 14px; font-weight: 800; cursor: pointer; text-align: center; }
+  .btn-stats { background: #0f172a; color: #fff; }
+  .btn-csv { background: var(--accent); color: #fff; }
+  .btn-save { background: var(--primary); color: #fff; }
+  .btn-reset { background: #fff; border: 1.5px solid #fca5a5; color: var(--danger); }
+
+  /* スタッツ表示 */
+  .stats-group { margin-top: 12px; }
+  .stats-group:first-of-type { margin-top: 0; }
+  .stats-group-title {
+    font-size: 12px; font-weight: 800; color: #fff; background: #334155;
+    padding: 5px 10px; border-radius: 6px 6px 0 0;
+  }
+  .stats-table { width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid #e2e8f0; }
+  .stats-table td { padding: 6px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+  .stats-table td:first-child { color: var(--muted); font-weight: 700; width: 58%; }
+  .stats-table td:last-child { font-weight: 800; text-align: right; word-break: break-all; }
+  .stats-table td.memo-cell { white-space: pre-wrap; text-align: left; font-weight: 600; }
+  .stats-table tr:nth-child(even) td { background: #f8fafc; }
+
+  .history-item { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-top: 8px; background: #f8fafc; font-size: 12px; }
+  .history-head { display: flex; justify-content: space-between; font-weight: 800; margin-bottom: 4px; gap: 8px; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; z-index: 999; opacity: 0; pointer-events: none;
+    transition: opacity .25s; max-width: 90%; text-align: center;
+  }
+  #toast.show { opacity: .95; }
+</style>
+</head>
+<body>
+
+<div class="sticky-scoreboard">
+  <div class="sb-inner">
+    <div class="sb-top-bar">
+      <div class="sb-badges">
+        <span class="badge badge-format" id="badgeFormat">6Gマッチ</span>
+        <span class="badge badge-noad hidden" id="badgeNoAd">No-Ad</span>
+        <span class="badge badge-tb hidden" id="badgeTB">TIEBREAK</span>
+        <span class="badge badge-ce hidden" id="badgeCE">チェンジエンド</span>
+      </div>
+      <button type="button" class="btn-undo" id="btnUndo" disabled>↩ 1つ戻す</button>
+    </div>
+
+    <div class="sb-grid">
+      <div class="sb-header" style="text-align:left;">TEAM / PLAYER</div>
+      <div class="sb-header">SET</div>
+      <div class="sb-header">GAME</div>
+      <div class="sb-header">POINT</div>
+
+      <div class="sb-team"><span class="serve-dot active" id="dotSelf"></span><span id="sbNameSelf">自分</span></div>
+      <div class="sb-num" id="sbSetsSelf">0</div>
+      <div class="sb-num" id="sbGamesSelf">0</div>
+      <div class="sb-point" id="sbPtsSelf">0</div>
+
+      <div class="sb-team"><span class="serve-dot" id="dotOpp"></span><span id="sbNameOpp">相手</span></div>
+      <div class="sb-num" id="sbSetsOpp">0</div>
+      <div class="sb-num" id="sbGamesOpp">0</div>
+      <div class="sb-point opp" id="sbPtsOpp">0</div>
+    </div>
+
+    <div class="sb-subinfo">
+      <span id="sbServerLabel">サーバー: 自分</span>
+      <span class="set-history-text" id="sbSetHistory">完了セット: なし</span>
+    </div>
+    <div class="match-banner hidden" id="matchBanner"></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="card">
+    <h2 class="card-title" id="infoTitle">
+      <span>試合情報</span>
+      <button type="button" class="btn-small" id="btnToggleInfo">折り畳む</button>
+    </h2>
+
+    <div id="infoBody">
+      <div class="field-block">
+        <label class="field-label">大会名（リセット後も保持・再入力で更新）</label>
+        <input type="text" id="tournamentName" placeholder="例: 〇〇地区大会 / 練習試合">
+      </div>
+
+      <div id="lockNote" class="lock-note hidden">🔒 試合開始後は形式・サーブ順を変更できません（「1つ戻す」で開始前まで戻すか、リセットで解除）</div>
+
+      <div class="row-2">
+        <div>
+          <label class="field-label">日付</label>
+          <input type="date" id="matchDate">
+        </div>
+        <div>
+          <label class="field-label">ゲーム数形式</label>
+          <div class="seg-group" style="margin-bottom:0;">
+            <button type="button" class="seg-btn active" id="fmt6Btn">6Gマッチ</button>
+            <button type="button" class="seg-btn" id="fmt8Btn">8Gプロ</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label class="field-label">セット数</label>
+          <div class="seg-group" style="margin-bottom:0;">
+            <button type="button" class="seg-btn" id="m1Btn">1セット</button>
+            <button type="button" class="seg-btn active" id="m3Btn">3セット(2先)</button>
+          </div>
+        </div>
+        <div>
+          <label class="field-label">デュース方式</label>
+          <div class="seg-group" style="margin-bottom:0;">
+            <button type="button" class="seg-btn active" id="adNormalBtn">Adあり</button>
+            <button type="button" class="seg-btn" id="adNoAdBtn">ノーアド</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-block">
+        <label class="field-label">種目</label>
+        <div class="seg-group" style="margin-bottom:0;">
+          <button type="button" class="seg-btn active" id="modeSinglesBtn">シングルス</button>
+          <button type="button" class="seg-btn" id="modeDoublesBtn">ダブルス</button>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <div>
+          <label class="field-label">自分（選手1）</label>
+          <input type="text" id="nameSelf" placeholder="例: 山田">
+        </div>
+        <div>
+          <label class="field-label">相手（選手1）</label>
+          <input type="text" id="nameOpp" placeholder="例: 佐藤">
+        </div>
+      </div>
+
+      <div id="singlesServeBox">
+        <label class="field-label">第1ゲーム サーバー</label>
+        <div class="seg-group" style="margin-bottom:0;">
+          <button type="button" class="seg-btn active" id="s1SelfBtn">自分サーブ開始</button>
+          <button type="button" class="seg-btn" id="s1OppBtn">相手サーブ開始</button>
+        </div>
+      </div>
+
+      <div id="doublesBox" class="doubles-box hidden">
+        <div class="row-2">
+          <div>
+            <label class="field-label">自分ペア（選手2）</label>
+            <input type="text" id="namePartner" placeholder="例: 鈴木">
+          </div>
+          <div>
+            <label class="field-label">相手2（選手2）</label>
+            <input type="text" id="nameOpp2" placeholder="例: 高橋">
+          </div>
+        </div>
+        <div class="row-2" style="margin-bottom:0;">
+          <div>
+            <label class="field-label">第1G サーバー</label>
+            <select id="dServe1"></select>
+          </div>
+          <div>
+            <label class="field-label">第2G サーバー（第1Gと反対チーム）</label>
+            <select id="dServe2"></select>
+          </div>
+        </div>
+        <div id="dOrderPreview" style="font-size:11px; color:var(--muted); margin-top:6px; font-weight:700;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">
+      <span>サーブ記録</span>
+      <span class="card-sub">未入力で得失点＝1st成功</span>
+    </h2>
+
+    <div class="serve-status-bar">
+      <span id="currentServerTag">現在サーブ: 自分</span>
+      <span id="serveBallState" style="color:var(--primary);">● 1stサーブ前</span>
+    </div>
+
+    <div class="serve-action-wrap">
+      <button type="button" class="btn-serve-fault" id="btnFirstFault">1stサーブ 失敗（フォルト）</button>
+      <button type="button" class="btn-serve-df hidden" id="btnDoubleFault">ダブルフォルト（失点）</button>
+      <button type="button" class="btn-serve-cancel hidden" id="btnCancelFault">取消</button>
+    </div>
+
+    <div class="serve-stats-mini">
+      <div class="mini-box">
+        <strong>自チーム サーブ集計</strong>
+        <div class="mini-line" id="selfServeSummary1"></div>
+        <div class="mini-line" id="selfServeSummary2"></div>
+      </div>
+      <div class="mini-box">
+        <strong>相手チーム サーブ集計</strong>
+        <div class="mini-line" id="oppServeSummary1"></div>
+        <div class="mini-line" id="oppServeSummary2"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">
+      <span>得点内訳</span>
+      <span class="card-sub">現ゲーム(試合累計) / 全得点比</span>
+    </h2>
+    <div class="stat-grid">
+      <button type="button" class="stat-btn win" id="btnWinAce" data-stat="winAce">
+        <span class="stat-label">サービスエース</span>
+        <span class="stat-count" id="cnt_winAce">0 (0) / 0%</span>
+      </button>
+      <button type="button" class="stat-btn win" data-stat="winStroke">
+        <span class="stat-label">ストロークウィナー</span>
+        <span class="stat-count" id="cnt_winStroke">0 (0) / 0%</span>
+      </button>
+      <button type="button" class="stat-btn win" data-stat="winVolley">
+        <span class="stat-label">ボレー・スマッシュ得点</span>
+        <span class="stat-count" id="cnt_winVolley">0 (0) / 0%</span>
+      </button>
+      <button type="button" class="stat-btn win" data-stat="winOppErr">
+        <span class="stat-label">相手ミス（得点）</span>
+        <span class="stat-count" id="cnt_winOppErr">0 (0) / 0%</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">
+      <span>失点内訳</span>
+      <span class="card-sub">現ゲーム(試合累計) / 全失点比</span>
+    </h2>
+    <div class="stat-grid">
+      <button type="button" class="stat-btn lose" data-stat="errFhOut"><span class="stat-label">フォアアウト</span><span class="stat-count" id="cnt_errFhOut">0 (0) / 0%</span></button>
+      <button type="button" class="stat-btn lose" data-stat="errFhNet"><span class="stat-label">フォアネット</span><span class="stat-count" id="cnt_errFhNet">0 (0) / 0%</span></button>
+      <button type="button" class="stat-btn lose" data-stat="errBhOut"><span class="stat-label">バックアウト</span><span class="stat-count" id="cnt_errBhOut">0 (0) / 0%</span></button>
+      <button type="button" class="stat-btn lose" data-stat="errBhNet"><span class="stat-label">バックネット</span><span class="stat-count" id="cnt_errBhNet">0 (0) / 0%</span></button>
+      <button type="button" class="stat-btn lose" data-stat="errVolley"><span class="stat-label">ボレーミス</span><span class="stat-count" id="cnt_errVolley">0 (0) / 0%</span></button>
+      <button type="button" class="stat-btn lose" data-stat="errOppWinner"><span class="stat-label">相手ウィナー（失点）</span><span class="stat-count" id="cnt_errOppWinner">0 (0) / 0%</span></button>
+      <button type="button" class="stat-btn lose hidden" id="btnLoseAce" data-stat="loseAce" style="grid-column: span 2;">
+        <span class="stat-label">被サービスエース（失点）</span>
+        <span class="stat-count" id="cnt_loseAce">0 (0) / 0%</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">アドバイス・振り返りメモ</h2>
+    <textarea id="adviceMemo" placeholder="例：1stサーブのトスが少し前すぎた。クロスラリーでは粘れていたので、甘い球をフォアで回り込んで展開したい。"></textarea>
+
+    <div class="action-stack">
+      <button type="button" class="btn-main btn-stats" id="btnShowStats">📊 試合終了（スタッツ表示）</button>
+      <button type="button" class="btn-main btn-csv" id="btnDownloadCurrentCsv">📥 この試合のCSVをダウンロード</button>
+      <button type="button" class="btn-main btn-save" id="btnSaveMatch">💾 端末の履歴に保存する</button>
+      <button type="button" class="btn-main btn-reset" id="btnResetMatch">🔄 スコアとカウントをリセット</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="statsCard">
+    <h2 class="card-title">
+      <span>📊 試合スタッツ</span>
+      <button type="button" class="btn-small" id="btnCloseStats">閉じる</button>
+    </h2>
+    <div id="statsBody"></div>
+  </div>
+
+  <div class="card">
+    <h2 class="card-title">
+      <span>保存済み履歴 (<span id="historyCount">0</span>件)</span>
+      <button type="button" class="btn-undo" id="btnExportAllCsv" style="background:var(--accent); border:none;">全件CSV出力</button>
+    </h2>
+    <div id="historyList" style="font-size:12px; color:var(--muted);">まだ保存された試合はありません。</div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function() {
+  const STORAGE_KEY = 'tennis_stats_mvp_history_v2';
+  const AUTOSAVE_KEY = 'tennis_stats_autosave_v1';
+  const UI_KEY = 'tennis_stats_ui_v1';
+
+  const WIN_KEYS = ['winAce', 'winStroke', 'winVolley', 'winOppErr'];
+  const LOSE_KEYS = ['errFhOut', 'errFhNet', 'errBhOut', 'errBhNet', 'errVolley', 'errOppWinner', 'loseAce'];
+  const STAT_KEYS = [...WIN_KEYS, ...LOSE_KEYS];
+  const PLAYER_CODES = ['self1', 'self2', 'opp1', 'opp2'];
+
+  const STAT_LABELS = {
+    winAce: 'サービスエース', winStroke: 'ストロークウィナー', winVolley: 'ボレー・スマッシュ得点', winOppErr: '相手ミス',
+    errFhOut: 'フォアアウト', errFhNet: 'フォアネット', errBhOut: 'バックアウト', errBhNet: 'バックネット',
+    errVolley: 'ボレーミス', errOppWinner: '相手ウィナー', loseAce: '被サービスエース'
+  };
+
+  const $ = id => document.getElementById(id);
+
+  // ===== UI状態（折り畳み・スタッツ表示） =====
+  let infoCollapsed = false;
+  let statsOpen = false;
+
+  function loadUi() {
+    try {
+      const u = JSON.parse(localStorage.getItem(UI_KEY) || '{}');
+      infoCollapsed = !!u.infoCollapsed;
+    } catch (e) { infoCollapsed = false; }
+  }
+  function saveUi() {
+    try { localStorage.setItem(UI_KEY, JSON.stringify({ infoCollapsed })); } catch (e) {}
+  }
+
+  // ===== ユーティリティ =====
+  function todayLocal() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function createEmptyCounts() {
+    const obj = {};
+    STAT_KEYS.forEach(k => obj[k] = 0);
+    return obj;
+  }
+  function createEmptyServe() {
+    return { firstIn: 0, firstFault: 0, doubleFault: 0, firstServePts: 0, firstServeWon: 0, secondServePts: 0, secondServeWon: 0 };
+  }
+  function normalizeServeObj(s) { return Object.assign(createEmptyServe(), s || {}); }
+  function createEmptyServeStats() {
+    const o = {};
+    PLAYER_CODES.forEach(c => o[c] = createEmptyServe());
+    return o;
+  }
+
+  function defaultState() {
+    return {
+      tournament: '',
+      date: todayLocal(),
+      format: 6,
+      matchSets: 3,        // 1 or 3（3=2セット先取）
+      noAd: false,
+      isDoubles: false,
+      nameSelf: '', namePartner: '', nameOpp: '', nameOpp2: '',
+      singlesFirstServer: 'self1',
+      doublesServe1: 'self1',
+      doublesServe2: 'opp1',
+
+      setsSelf: 0, setsOpp: 0,
+      gamesSelf: 0, gamesOpp: 0,
+      ptsSelf: 0, ptsOpp: 0,
+      isTiebreak: false,
+      tbStartServerIndex: 0,
+      setHistory: [],
+      totalGamesPlayedInSet: 0,
+      setStartServerIndex: 0,
+
+      matchOver: false,
+      matchWinner: null,   // 'self' | 'opp' | null
+
+      isSecondServe: false,
+      gameStats: createEmptyCounts(),
+      totalStats: createEmptyCounts(),
+      serveStats: createEmptyServeStats(),
+      memo: ''
+    };
+  }
+
+  let state = defaultState();
+  let undoStack = [];
+
+  function cloneState(s) { return JSON.parse(JSON.stringify(s)); }
+
+  function hydrateState(raw) {
+    const s = Object.assign(defaultState(), raw || {});
+    s.gameStats = Object.assign(createEmptyCounts(), (raw && raw.gameStats) || {});
+    s.totalStats = Object.assign(createEmptyCounts(), (raw && raw.totalStats) || {});
+    s.serveStats = {};
+    PLAYER_CODES.forEach(c => s.serveStats[c] = normalizeServeObj(raw && raw.serveStats && raw.serveStats[c]));
+    if (!Array.isArray(s.setHistory)) s.setHistory = [];
+    if (!s.date) s.date = todayLocal();
+    if (s.matchSets !== 1 && s.matchSets !== 3) s.matchSets = 3;
+    return s;
+  }
+
+  // ===== 試合開始・終了判定 =====
+  function hasMatchStarted() {
+    return (state.ptsSelf + state.ptsOpp + state.gamesSelf + state.gamesOpp + state.setsSelf + state.setsOpp) > 0
+      || state.setHistory.length > 0
+      || state.isSecondServe;
+  }
+
+  function setsToWin() { return state.matchSets === 1 ? 1 : 2; }
+
+  function teamLabel(r, side) {
+    if (side === 'self') {
+      return r.isDoubles ? `${r.nameSelf || '自分'} / ${r.namePartner || 'ペア'}` : (r.nameSelf || '自分');
+    }
+    return r.isDoubles ? `${r.nameOpp || '相手'} / ${r.nameOpp2 || '相手2'}` : (r.nameOpp || '相手');
+  }
+
+  function changeSetting(fn) {
+    if (hasMatchStarted()) {
+      showToast('試合開始後は変更できません（リセットで解除）');
+      return;
+    }
+    fn();
+    render();
+  }
+
+  // ===== 自動保存・復元 =====
+  function autosave() {
+    try {
+      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({ v: 2, state: state, undo: undoStack.slice(-30) }));
+    } catch (e) { /* 無視 */ }
+  }
+
+  function restoreAutosave() {
+    try {
+      const raw = localStorage.getItem(AUTOSAVE_KEY);
+      if (!raw) return false;
+      const saved = JSON.parse(raw);
+      if (!saved || !saved.state) return false;
+      state = hydrateState(saved.state);
+      undoStack = Array.isArray(saved.undo) ? saved.undo : [];
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function pushUndo() {
+    undoStack.push(cloneState(state));
+    if (undoStack.length > 60) undoStack.shift();
+    $('btnUndo').disabled = false;
+  }
+
+  function popUndo() {
+    if (undoStack.length === 0) return;
+    state = hydrateState(undoStack.pop());
+    $('btnUndo').disabled = undoStack.length === 0;
+    syncInputsFromState();
+    render();
+  }
+
+  // ===== サーブ順 =====
+  function oppositeTeamCodes(code) {
+    return code.startsWith('self') ? ['opp1', 'opp2'] : ['self1', 'self2'];
+  }
+
+  function normalizeServeSetup() {
+    if (!PLAYER_CODES.includes(state.doublesServe1)) state.doublesServe1 = 'self1';
+    const valid = oppositeTeamCodes(state.doublesServe1);
+    if (!valid.includes(state.doublesServe2)) state.doublesServe2 = valid[0];
+  }
+
+  function fillServeSelect(sel, codes, current) {
+    const sig = codes.map(c => c + ':' + getServerDisplayName(c)).join('|');
+    if (sel.dataset.sig !== sig) {
+      sel.innerHTML = codes.map(c => `<option value="${c}">${escapeHtml(getServerDisplayName(c))}</option>`).join('');
+      sel.dataset.sig = sig;
+    }
+    sel.value = current;
+  }
+
+  function getServeOrder() {
+    if (!state.isDoubles) {
+      return state.singlesFirstServer === 'self1' ? ['self1', 'opp1'] : ['opp1', 'self1'];
+    }
+    const s1 = state.doublesServe1;
+    let s2 = state.doublesServe2;
+    if (s1.startsWith('self') === s2.startsWith('self')) s2 = oppositeTeamCodes(s1)[0];
+    const partner = c => c === 'self1' ? 'self2' : c === 'self2' ? 'self1' : c === 'opp1' ? 'opp2' : 'opp1';
+    return [s1, s2, partner(s1), partner(s2)];
+  }
+
+  function getServerDisplayName(code) {
+    if (code === 'self1') return state.nameSelf.trim() || '自分';
+    if (code === 'self2') return state.namePartner.trim() || '自分ペア';
+    if (code === 'opp1') return state.nameOpp.trim() || '相手';
+    if (code === 'opp2') return state.nameOpp2.trim() || '相手2';
+    return '自分';
+  }
+
+  function getCurrentServerCode() {
+    const order = getServeOrder();
+    const len = order.length;
+    if (!state.isTiebreak) {
+      return order[(state.setStartServerIndex + state.totalGamesPlayedInSet) % len];
+    }
+    const totalTbPts = state.ptsSelf + state.ptsOpp;
+    const shifts = totalTbPts === 0 ? 0 : Math.floor((totalTbPts + 1) / 2);
+    return order[(state.tbStartServerIndex + shifts) % len];
+  }
+
+  function isSelfServing() { return getCurrentServerCode().startsWith('self'); }
+
+  function formatPointDisplay(pSelf, pOpp, isTb, isNoAd) {
+    if (isTb) return [String(pSelf), String(pOpp)];
+    const map = ['0', '15', '30', '40'];
+    if (pSelf < 3 || pOpp < 3) return [map[pSelf] || '40', map[pOpp] || '40'];
+    if (pSelf === pOpp) return isNoAd ? ['40(No-Ad)', '40(No-Ad)'] : ['40', '40'];
+    if (isNoAd) return pSelf > pOpp ? ['Game', '40'] : ['40', 'Game'];
+    return pSelf > pOpp ? ['Ad', '40'] : ['40', 'Ad'];
+  }
+
+  function checkChangeover() {
+    if (state.matchOver) return false;
+    if (state.isTiebreak) {
+      const total = state.ptsSelf + state.ptsOpp;
+      return total > 0 && total % 6 === 0;
+    }
+    const gTotal = state.gamesSelf + state.gamesOpp;
+    return state.ptsSelf === 0 && state.ptsOpp === 0 && gTotal > 0 && gTotal % 2 === 1;
+  }
+
+  // ===== スコア処理 =====
+  function recordPoint(isSelfWin, statKey, isDoubleFault = false) {
+    if (state.matchOver) { showToast('試合は終了しています'); return; }
+    pushUndo();
+
+    const serverCode = getCurrentServerCode();
+    const sObj = normalizeServeObj(state.serveStats[serverCode]);
+    state.serveStats[serverCode] = sObj;
+
+    const serverIsSelf = serverCode.startsWith('self');
+    const serverWonPt = (serverIsSelf && isSelfWin) || (!serverIsSelf && !isSelfWin);
+
+    if (isDoubleFault) {
+      sObj.doubleFault += 1;
+      sObj.secondServePts += 1;
+      if (serverWonPt) sObj.secondServeWon += 1;
+    } else if (!state.isSecondServe) {
+      sObj.firstIn += 1;
+      sObj.firstServePts += 1;
+      if (serverWonPt) sObj.firstServeWon += 1;
+    } else {
+      sObj.secondServePts += 1;
+      if (serverWonPt) sObj.secondServeWon += 1;
+    }
+    state.isSecondServe = false;
+
+    if (statKey) {
+      state.gameStats[statKey] += 1;
+      state.totalStats[statKey] += 1;
+    }
+
+    if (isSelfWin) state.ptsSelf += 1; else state.ptsOpp += 1;
+
+    const pS = state.ptsSelf, pO = state.ptsOpp;
+    if (!state.isTiebreak) {
+      if (state.noAd) {
+        if (pS >= 4 || pO >= 4) winGame(pS > pO);
+      } else if ((pS >= 4 || pO >= 4) && Math.abs(pS - pO) >= 2) {
+        winGame(pS > pO);
+      }
+    } else if ((pS >= 7 || pO >= 7) && Math.abs(pS - pO) >= 2) {
+      const scoreStr = `${state.gamesSelf + (pS > pO ? 1 : 0)}-${state.gamesOpp + (pO > pS ? 1 : 0)}(${Math.min(pS, pO)})`;
+      finishSet(pS > pO, scoreStr);
+    }
+
+    render();
+    if (state.matchOver) showToast('試合終了！');
+  }
+
+  function winGame(isSelfGameWin) {
+    if (isSelfGameWin) state.gamesSelf += 1; else state.gamesOpp += 1;
+
+    state.ptsSelf = 0;
+    state.ptsOpp = 0;
+    state.totalGamesPlayedInSet += 1;
+    state.gameStats = createEmptyCounts();
+
+    const target = state.format;
+    const gS = state.gamesSelf, gO = state.gamesOpp;
+
+    if (gS === target && gO === target) {
+      state.isTiebreak = true;
+      const order = getServeOrder();
+      state.tbStartServerIndex = (state.setStartServerIndex + state.totalGamesPlayedInSet) % order.length;
+    } else if ((gS >= target || gO >= target) && Math.abs(gS - gO) >= 2) {
+      finishSet(gS > gO, `${gS}-${gO}`);
+    }
+  }
+
+  function finishSet(isSelfSetWin, scoreLabel) {
+    if (isSelfSetWin) state.setsSelf += 1; else state.setsOpp += 1;
+
+    state.setHistory.push(scoreLabel);
+    const order = getServeOrder();
+    const nextStartIdx = state.isTiebreak
+      ? (state.tbStartServerIndex + 1) % order.length
+      : (state.setStartServerIndex + state.totalGamesPlayedInSet) % order.length;
+
+    state.gamesSelf = 0;
+    state.gamesOpp = 0;
+    state.ptsSelf = 0;
+    state.ptsOpp = 0;
+    state.isTiebreak = false;
+    state.totalGamesPlayedInSet = 0;
+    state.setStartServerIndex = nextStartIdx;
+    state.gameStats = createEmptyCounts();
+
+    const need = setsToWin();
+    if (state.setsSelf >= need) { state.matchOver = true; state.matchWinner = 'self'; }
+    else if (state.setsOpp >= need) { state.matchOver = true; state.matchWinner = 'opp'; }
+  }
+
+  function calcServeSummary(raw1, raw2, isDoubles) {
+    const s1 = normalizeServeObj(raw1);
+    const s2 = normalizeServeObj(raw2);
+    const add = k => s1[k] + (isDoubles ? s2[k] : 0);
+
+    const firstIn = add('firstIn');
+    const firstFault = add('firstFault');
+    const df = add('doubleFault');
+    const total = firstIn + firstFault;
+    const firstInPct = total > 0 ? Math.round((firstIn / total) * 100) : 0;
+
+    const firstPts = add('firstServePts');
+    const firstWon = add('firstServeWon');
+    const firstWonPct = firstPts > 0 ? Math.round((firstWon / firstPts) * 100) : 0;
+
+    const secondPts = add('secondServePts');
+    const secondWon = add('secondServeWon');
+    const secondWonPct = secondPts > 0 ? Math.round((secondWon / secondPts) * 100) : 0;
+
+    return { firstIn, total, firstInPct, df, firstWon, firstPts, firstWonPct, secondWon, secondPts, secondWonPct };
+  }
+
+  // 最も多いプレー（同率は併記）
+  function topPlays(t, keys) {
+    const max = Math.max(...keys.map(k => t[k] || 0));
+    if (max <= 0) return 'なし';
+    const names = keys.filter(k => (t[k] || 0) === max).map(k => STAT_LABELS[k]);
+    return `${names.join(' / ')}（${names.length > 1 ? '各' : ''}${max}回）`;
+  }
+
+  // ===== CSV / スタッツ共通データ（[項目, 値, グループ]） =====
+  function sanitizeFileNamePart(str, fallback = '未入力') {
+    if (!str || !str.trim()) return fallback;
+    return str.trim().replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, '_');
+  }
+
+  function buildSingleCsvFileName(data) {
+    const datePart = sanitizeFileNamePart(data.date, todayLocal());
+    const tourPart = data.tournament && data.tournament.trim() ? `_${sanitizeFileNamePart(data.tournament)}` : '';
+    const p1 = sanitizeFileNamePart(data.nameSelf, '自分');
+    const p2 = data.isDoubles ? sanitizeFileNamePart(data.namePartner, 'ペア') : '';
+    const selfSide = p2 ? `${p1}-${p2}` : p1;
+    const o1 = sanitizeFileNamePart(data.nameOpp, '相手');
+    const o2 = data.isDoubles ? sanitizeFileNamePart(data.nameOpp2, '相手2') : '';
+    const oppSide = o2 ? `${o1}-${o2}` : o1;
+    return `tennis-stats_${datePart}${tourPart}_${selfSide}vs${oppSide}.csv`;
+  }
+
+  function escapeCsvCell(val) {
+    if (typeof val === 'number') return String(val);
+    let s = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    if (/[",\r\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
+    return s;
+  }
+
+  const pct = (n, d) => d > 0 ? Math.round((n / d) * 100) : 0;
+
+  function buildFieldMap(r) {
+    const rows = [];
+    const add = (group, label, value) => rows.push([label, value, group]);
+    const t = Object.assign(createEmptyCounts(), r.totalStats || {});
+    const totalWin = WIN_KEYS.reduce((a, k) => a + t[k], 0);
+    const totalLose = LOSE_KEYS.reduce((a, k) => a + t[k], 0);
+
+    const G1 = '試合情報';
+    add(G1, '大会名', r.tournament || '');
+    add(G1, '日付', r.date || '');
+    add(G1, '種目', r.isDoubles ? 'ダブルス' : 'シングルス');
+    add(G1, 'ゲーム数形式', r.format === 8 ? '8Gプロセット' : '6Gマッチ');
+    add(G1, 'セット数形式', r.matchSets === 1 ? '1セットマッチ' : '3セットマッチ(2セット先取)');
+    add(G1, 'デュース方式', r.noAd ? 'ノーアド' : '通常（Adあり）');
+    add(G1, '自分', r.nameSelf || '自分');
+    add(G1, '自分ペア', r.isDoubles ? (r.namePartner || '') : '');
+    add(G1, '相手1', r.nameOpp || '相手');
+    add(G1, '相手2', r.isDoubles ? (r.nameOpp2 || '') : '');
+
+    const G2 = '試合結果';
+    add(G2, '試合状況', r.matchOver ? '終了' : '進行中');
+    add(G2, '勝者', r.matchOver ? teamLabel(r, r.matchWinner) : '');
+    add(G2, 'セット(自分)', r.setsSelf || 0);
+    add(G2, 'セット(相手)', r.setsOpp || 0);
+    add(G2, '現在ゲーム(自分)', r.gamesSelf || 0);
+    add(G2, '現在ゲーム(相手)', r.gamesOpp || 0);
+    const [ptS, ptO] = formatPointDisplay(r.ptsSelf || 0, r.ptsOpp || 0, !!r.isTiebreak, !!r.noAd);
+    add(G2, '現在ポイント(自分)', ptS);
+    add(G2, '現在ポイント(相手)', ptO);
+    add(G2, 'タイブレーク中', r.isTiebreak ? 'はい' : 'いいえ');
+    add(G2, '完了セットスコア', (r.setHistory || []).join(' / '));
+
+    [['自', '自チーム サーブ', r.serveStats?.self1, r.serveStats?.self2],
+     ['相手', '相手チーム サーブ', r.serveStats?.opp1, r.serveStats?.opp2]].forEach(([p, g, a, b]) => {
+      const s = calcServeSummary(a, b, r.isDoubles);
+      add(g, `${p}_1stサーブ総数`, s.total);
+      add(g, `${p}_1stサーブIN数`, s.firstIn);
+      add(g, `${p}_1stサーブIN率(%)`, s.firstInPct);
+      add(g, `${p}_ダブルフォルト数`, s.df);
+      add(g, `${p}_1stサーブ対象ポイント数`, s.firstPts);
+      add(g, `${p}_1stサーブ獲得ポイント数`, s.firstWon);
+      add(g, `${p}_1stサーブ獲得率(%)`, s.firstWonPct);
+      add(g, `${p}_2ndサーブ対象ポイント数`, s.secondPts);
+      add(g, `${p}_2ndサーブ獲得ポイント数`, s.secondWon);
+      add(g, `${p}_2ndサーブ獲得率(%)`, s.secondWonPct);
+    });
+
+    const G5 = '得点内訳';
+    add(G5, '総得点(内訳合計)', totalWin);
+    WIN_KEYS.forEach(k => {
+      add(G5, `得点_${STAT_LABELS[k]}_数`, t[k]);
+      add(G5, `得点_${STAT_LABELS[k]}_割合(%)`, pct(t[k], totalWin));
+    });
+
+    const G6 = '失点内訳';
+    add(G6, '総失点(内訳合計)', totalLose);
+    LOSE_KEYS.forEach(k => {
+      add(G6, `失点_${STAT_LABELS[k]}_数`, t[k]);
+      add(G6, `失点_${STAT_LABELS[k]}_割合(%)`, pct(t[k], totalLose));
+    });
+
+    const G7 = 'プレー分析';
+    add(G7, '最も多い得点プレー', topPlays(t, WIN_KEYS));
+    add(G7, '最も多い失点プレー', topPlays(t, LOSE_KEYS));
+
+    add('アドバイス・振り返りメモ', 'アドバイス・振り返りメモ', r.memo || '');
+    return rows;
+  }
+
+  function buildVerticalCsvContent(records) {
+    const maps = records.map(r => new Map(buildFieldMap(r).map(row => [row[0], row[1]])));
+    const labels = [];
+    maps.forEach(m => m.forEach((_, k) => { if (!labels.includes(k)) labels.push(k); }));
+
+    const header = records.length === 1
+      ? ['項目', '値']
+      : ['項目', ...records.map(r => `${r.date || ''} ${r.nameSelf || '自分'}vs${r.nameOpp || '相手'}`)];
+
+    const lines = [header.map(escapeCsvCell).join(',')];
+    labels.forEach(label => {
+      const vals = maps.map(m => m.has(label) ? m.get(label) : '');
+      lines.push([label, ...vals].map(escapeCsvCell).join(','));
+    });
+    return '\uFEFF' + lines.join('\r\n');
+  }
+
+  function triggerDownload(csvText, fileName) {
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // ===== スタッツ表示 =====
+  function renderStatsPanel() {
+    $('statsCard').classList.toggle('hidden', !statsOpen);
+    if (!statsOpen) return;
+
+    const rows = buildFieldMap(state);
+    const groups = [];
+    const byGroup = {};
+    rows.forEach(([label, value, group]) => {
+      if (!byGroup[group]) { byGroup[group] = []; groups.push(group); }
+      byGroup[group].push([label, value]);
+    });
+
+    $('statsBody').innerHTML = groups.map(g => {
+      const isMemo = g === 'アドバイス・振り返りメモ';
+      const trs = byGroup[g].map(([label, value]) => {
+        const v = (value === '' || value === null || value === undefined) ? '-' : value;
+        if (isMemo) {
+          return `<tr><td colspan="2" class="memo-cell">${escapeHtml(v === '-' ? '（メモなし）' : v)}</td></tr>`;
+        }
+        return `<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(v)}</td></tr>`;
+      }).join('');
+      return `<div class="stats-group"><div class="stats-group-title">${escapeHtml(g)}</div><table class="stats-table">${trs}</table></div>`;
+    }).join('');
+  }
+
+  // ===== 画面 =====
+  function syncInputsFromState() {
+    $('tournamentName').value = state.tournament;
+    $('matchDate').value = state.date;
+    $('nameSelf').value = state.nameSelf;
+    $('namePartner').value = state.namePartner;
+    $('nameOpp').value = state.nameOpp;
+    $('nameOpp2').value = state.nameOpp2;
+    $('adviceMemo').value = state.memo;
+  }
+
+  const LOCKABLE_BTNS = ['fmt6Btn', 'fmt8Btn', 'm1Btn', 'm3Btn', 'adNormalBtn', 'adNoAdBtn',
+    'modeSinglesBtn', 'modeDoublesBtn', 's1SelfBtn', 's1OppBtn'];
+
+  function render() {
+    normalizeServeSetup();
+
+    // 試合情報の折り畳み
+    $('infoBody').classList.toggle('hidden', infoCollapsed);
+    $('infoTitle').classList.toggle('no-margin', infoCollapsed);
+    $('btnToggleInfo').textContent = infoCollapsed ? '開く' : '折り畳む';
+
+    const locked = hasMatchStarted();
+    LOCKABLE_BTNS.forEach(id => { $(id).disabled = locked; });
+    $('dServe1').disabled = locked;
+    $('dServe2').disabled = locked;
+    $('lockNote').classList.toggle('hidden', !locked);
+
+    $('fmt6Btn').classList.toggle('active', state.format === 6);
+    $('fmt8Btn').classList.toggle('active', state.format === 8);
+    $('m1Btn').classList.toggle('active', state.matchSets === 1);
+    $('m3Btn').classList.toggle('active', state.matchSets === 3);
+    $('badgeFormat').textContent =
+      (state.format === 8 ? '8Gプロ' : '6Gマッチ') + ' / ' + (state.matchSets === 1 ? '1セット' : '3セット');
+
+    $('adNormalBtn').classList.toggle('active', !state.noAd);
+    $('adNoAdBtn').classList.toggle('active', state.noAd);
+    $('badgeNoAd').classList.toggle('hidden', !state.noAd);
+
+    $('modeSinglesBtn').classList.toggle('active', !state.isDoubles);
+    $('modeDoublesBtn').classList.toggle('active', state.isDoubles);
+    $('singlesServeBox').classList.toggle('hidden', state.isDoubles);
+    $('doublesBox').classList.toggle('hidden', !state.isDoubles);
+
+    $('s1SelfBtn').classList.toggle('active', state.singlesFirstServer === 'self1');
+    $('s1OppBtn').classList.toggle('active', state.singlesFirstServer === 'opp1');
+
+    fillServeSelect($('dServe1'), PLAYER_CODES, state.doublesServe1);
+    fillServeSelect($('dServe2'), oppositeTeamCodes(state.doublesServe1), state.doublesServe2);
+
+    if (state.isDoubles) {
+      $('dOrderPreview').textContent = `サーブ順: ${getServeOrder().map(getServerDisplayName).join(' → ')}`;
+    }
+
+    $('sbNameSelf').textContent = teamLabel(state, 'self');
+    $('sbNameOpp').textContent = teamLabel(state, 'opp');
+    $('sbSetsSelf').textContent = state.setsSelf;
+    $('sbSetsOpp').textContent = state.setsOpp;
+    $('sbGamesSelf').textContent = state.gamesSelf;
+    $('sbGamesOpp').textContent = state.gamesOpp;
+
+    const [ptS, ptO] = formatPointDisplay(state.ptsSelf, state.ptsOpp, state.isTiebreak, state.noAd);
+    $('sbPtsSelf').textContent = ptS;
+    $('sbPtsOpp').textContent = ptO;
+
+    const selfSrvNow = isSelfServing();
+    $('dotSelf').classList.toggle('active', selfSrvNow);
+    $('dotOpp').classList.toggle('active', !selfSrvNow);
+
+    const srvName = getServerDisplayName(getCurrentServerCode());
+    const tourPrefix = state.tournament.trim() ? `[${state.tournament.trim()}] ` : '';
+    $('sbServerLabel').textContent = `${tourPrefix}サーバー: ${srvName}（${selfSrvNow ? '自' : '相'}）`;
+    $('currentServerTag').textContent = `現在サーブ: ${srvName}`;
+
+    $('badgeTB').classList.toggle('hidden', !state.isTiebreak);
+    $('badgeCE').classList.toggle('hidden', !checkChangeover());
+    $('sbSetHistory').textContent = state.setHistory.length > 0 ? `完了: ${state.setHistory.join(', ')}` : '完了: なし';
+
+    const banner = $('matchBanner');
+    if (state.matchOver) {
+      banner.textContent = `🏆 試合終了：${teamLabel(state, state.matchWinner)} の勝利（セット ${state.setsSelf}-${state.setsOpp}）`;
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+
+    $('btnFirstFault').classList.toggle('hidden', state.isSecondServe);
+    $('btnDoubleFault').classList.toggle('hidden', !state.isSecondServe);
+    $('btnCancelFault').classList.toggle('hidden', !state.isSecondServe);
+    $('btnDoubleFault').textContent = selfSrvNow ? 'ダブルフォルト（失点）' : '相手ダブルフォルト（得点）';
+
+    ['btnFirstFault', 'btnDoubleFault', 'btnCancelFault'].forEach(id => { $(id).disabled = state.matchOver; });
+    document.querySelectorAll('.stat-btn').forEach(b => { b.disabled = state.matchOver; });
+
+    const ballStateEl = $('serveBallState');
+    if (state.matchOver) {
+      ballStateEl.textContent = '■ 試合終了';
+      ballStateEl.style.color = 'var(--muted)';
+    } else if (state.isSecondServe) {
+      ballStateEl.textContent = '▲ 2ndサーブ（1stフォルト済）';
+      ballStateEl.style.color = 'var(--danger)';
+    } else {
+      ballStateEl.textContent = '● 1stサーブ前';
+      ballStateEl.style.color = 'var(--primary)';
+    }
+
+    const sSum = calcServeSummary(state.serveStats.self1, state.serveStats.self2, state.isDoubles);
+    const oSum = calcServeSummary(state.serveStats.opp1, state.serveStats.opp2, state.isDoubles);
+
+    $('selfServeSummary1').textContent = `1stIN: ${sSum.firstIn}/${sSum.total} (${sSum.firstInPct}%) / DF: ${sSum.df}`;
+    $('selfServeSummary2').textContent = `1st獲得率: ${sSum.firstWonPct}% (${sSum.firstWon}/${sSum.firstPts}) / 2nd獲得率: ${sSum.secondWonPct}% (${sSum.secondWon}/${sSum.secondPts})`;
+    $('oppServeSummary1').textContent = `1stIN: ${oSum.firstIn}/${oSum.total} (${oSum.firstInPct}%) / DF: ${oSum.df}`;
+    $('oppServeSummary2').textContent = `1st獲得率: ${oSum.firstWonPct}% (${oSum.firstWon}/${oSum.firstPts}) / 2nd獲得率: ${oSum.secondWonPct}% (${oSum.secondWon}/${oSum.secondPts})`;
+
+    $('btnWinAce').classList.toggle('hidden', !selfSrvNow);
+    $('btnLoseAce').classList.toggle('hidden', selfSrvNow);
+
+    const totalWin = WIN_KEYS.reduce((acc, k) => acc + state.totalStats[k], 0);
+    const totalLose = LOSE_KEYS.reduce((acc, k) => acc + state.totalStats[k], 0);
+
+    WIN_KEYS.forEach(k => {
+      const el = $(`cnt_${k}`);
+      if (el) el.textContent = `${state.gameStats[k]} (${state.totalStats[k]}) / ${pct(state.totalStats[k], totalWin)}%`;
+    });
+    LOSE_KEYS.forEach(k => {
+      const el = $(`cnt_${k}`);
+      if (el) el.textContent = `${state.gameStats[k]} (${state.totalStats[k]}) / ${pct(state.totalStats[k], totalLose)}%`;
+    });
+
+    renderStatsPanel();
+    autosave();
+  }
+
+  // ===== 履歴 =====
+  function loadHistory() {
+    try {
+      const v = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveHistory(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      alert('保存に失敗しました（端末の容量不足またはプライベートモードの可能性があります）。');
+      return false;
+    }
+  }
+
+  function renderHistory() {
+    const list = loadHistory();
+    $('historyCount').textContent = list.length;
+    const container = $('historyList');
+    if (list.length === 0) {
+      container.textContent = 'まだ保存された試合はありません。';
+      return;
+    }
+    container.innerHTML = list.map((item, idx) => {
+      const tour = item.tournament ? `[${item.tournament}] ` : '';
+      const title = `${item.date || ''} | ${tour}${item.nameSelf || '自分'} vs ${item.nameOpp || '相手'}`;
+      const status = item.matchOver ? ' 【終了】' : '';
+      const score = `Set ${item.setsSelf}-${item.setsOpp} (Game ${item.gamesSelf}-${item.gamesOpp})${status}`;
+      const sets = item.setHistory && item.setHistory.length ? '[' + item.setHistory.join(', ') + ']' : '';
+      return `
+        <div class="history-item">
+          <div class="history-head">
+            <span>${escapeHtml(title)}</span>
+            <button type="button" data-del="${idx}" style="border:none;background:none;color:#dc2626;font-weight:700;cursor:pointer;">削除</button>
+          </div>
+          <div>${escapeHtml(score)} ${escapeHtml(sets)}</div>
+          ${item.memo ? `<div style="margin-top:4px;color:#475569;white-space:pre-wrap;">メモ: ${escapeHtml(item.memo)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ===== イベント =====
+  $('btnUndo').addEventListener('click', popUndo);
+
+  $('btnToggleInfo').addEventListener('click', () => {
+    infoCollapsed = !infoCollapsed;
+    saveUi();
+    render();
+  });
+
+  $('btnShowStats').addEventListener('click', () => {
+    statsOpen = true;
+    render();
+    $('statsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('btnCloseStats').addEventListener('click', () => {
+    statsOpen = false;
+    render();
+  });
+
+  $('tournamentName').addEventListener('input', e => { state.tournament = e.target.value; render(); });
+  $('matchDate').addEventListener('change', e => { state.date = e.target.value || todayLocal(); render(); });
+  $('nameSelf').addEventListener('input', e => { state.nameSelf = e.target.value; render(); });
+  $('namePartner').addEventListener('input', e => { state.namePartner = e.target.value; render(); });
+  $('nameOpp').addEventListener('input', e => { state.nameOpp = e.target.value; render(); });
+  $('nameOpp2').addEventListener('input', e => { state.nameOpp2 = e.target.value; render(); });
+  $('adviceMemo').addEventListener('input', e => { state.memo = e.target.value; renderStatsPanel(); autosave(); });
+
+  $('fmt6Btn').addEventListener('click', () => changeSetting(() => { state.format = 6; }));
+  $('fmt8Btn').addEventListener('click', () => changeSetting(() => { state.format = 8; }));
+  $('m1Btn').addEventListener('click', () => changeSetting(() => { state.matchSets = 1; }));
+  $('m3Btn').addEventListener('click', () => changeSetting(() => { state.matchSets = 3; }));
+  $('adNormalBtn').addEventListener('click', () => changeSetting(() => { state.noAd = false; }));
+  $('adNoAdBtn').addEventListener('click', () => changeSetting(() => { state.noAd = true; }));
+  $('modeSinglesBtn').addEventListener('click', () => changeSetting(() => { state.isDoubles = false; }));
+  $('modeDoublesBtn').addEventListener('click', () => changeSetting(() => { state.isDoubles = true; }));
+  $('s1SelfBtn').addEventListener('click', () => changeSetting(() => { state.singlesFirstServer = 'self1'; }));
+  $('s1OppBtn').addEventListener('click', () => changeSetting(() => { state.singlesFirstServer = 'opp1'; }));
+  $('dServe1').addEventListener('change', e => changeSetting(() => { state.doublesServe1 = e.target.value; }));
+  $('dServe2').addEventListener('change', e => changeSetting(() => { state.doublesServe2 = e.target.value; }));
+
+  $('btnFirstFault').addEventListener('click', () => {
+    if (state.matchOver) return;
+    pushUndo();
+    const srv = getCurrentServerCode();
+    const sObj = normalizeServeObj(state.serveStats[srv]);
+    state.serveStats[srv] = sObj;
+    sObj.firstFault += 1;
+    state.isSecondServe = true;
+    render();
+  });
+
+  $('btnCancelFault').addEventListener('click', () => {
+    if (!state.isSecondServe || state.matchOver) return;
+    pushUndo();
+    const srv = getCurrentServerCode();
+    const sObj = normalizeServeObj(state.serveStats[srv]);
+    state.serveStats[srv] = sObj;
+    if (sObj.firstFault > 0) sObj.firstFault -= 1;
+    state.isSecondServe = false;
+    render();
+  });
+
+  $('btnDoubleFault').addEventListener('click', () => {
+    recordPoint(!isSelfServing(), null, true);
+  });
+
+  document.querySelectorAll('.stat-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      recordPoint(btn.classList.contains('win'), btn.getAttribute('data-stat'), false);
+    });
+  });
+
+  $('btnDownloadCurrentCsv').addEventListener('click', () => {
+    triggerDownload(buildVerticalCsvContent([state]), buildSingleCsvFileName(state));
+  });
+
+  $('btnSaveMatch').addEventListener('click', () => {
+    const list = loadHistory();
+    list.unshift(cloneState(state));
+    if (saveHistory(list)) {
+      renderHistory();
+      showToast('この試合を端末の履歴に保存しました');
+    }
+  });
+
+  $('btnExportAllCsv').addEventListener('click', () => {
+    const list = loadHistory().map(hydrateState);
+    if (list.length === 0) { alert('保存済みの履歴がありません。'); return; }
+    triggerDownload(buildVerticalCsvContent(list), `tennis-stats_all_vertical_${todayLocal()}.csv`);
+  });
+
+  $('historyList').addEventListener('click', e => {
+    const idx = e.target.getAttribute('data-del');
+    if (idx === null) return;
+    if (!confirm('この履歴を削除しますか？')) return;
+    const list = loadHistory();
+    list.splice(Number(idx), 1);
+    if (saveHistory(list)) renderHistory();
+  });
+
+  $('btnResetMatch').addEventListener('click', () => {
+    if (!confirm('スコアとスタッツをリセットして次の試合を始めますか？（大会名・形式設定は維持されます）')) return;
+    pushUndo();
+    state.date = todayLocal();
+    state.setsSelf = 0; state.setsOpp = 0;
+    state.gamesSelf = 0; state.gamesOpp = 0;
+    state.ptsSelf = 0; state.ptsOpp = 0;
+    state.isTiebreak = false;
+    state.setHistory = [];
+    state.totalGamesPlayedInSet = 0;
+    state.setStartServerIndex = 0;
+    state.matchOver = false;
+    state.matchWinner = null;
+    state.isSecondServe = false;
+    state.gameStats = createEmptyCounts();
+    state.totalStats = createEmptyCounts();
+    state.serveStats = createEmptyServeStats();
+    state.memo = '';
+    syncInputsFromState();
+    render();
+  });
+
+  window.addEventListener('pagehide', autosave);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') autosave();
+  });
+
+  // ===== 起動 =====
+  loadUi();
+  const restored = restoreAutosave();
+  $('btnUndo').disabled = undoStack.length === 0;
+  syncInputsFromState();
+  render();
+  renderHistory();
+  if (restored && hasMatchStarted()) showToast('前回の試合データを復元しました');
+})();
+</script>
+</body>
+</html>
